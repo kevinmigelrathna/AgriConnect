@@ -1,0 +1,45 @@
+@model Market
+@{ ViewData["Title"] = "Marketplace"; }
+<section class="hero">
+    <h1>Agricultural marketplace</h1>
+    <p>Browse local harvests and supplies by product, category, or region.</p>
+    <form action="/marketplace" method="get" role="search" class="search">
+        <label for="search">Search the marketplace</label>
+        <div class="search-row"><input id="search" name="search" type="search" maxlength="150" value="@Model.Search" placeholder="Try paddy, seeds, or Kandy"><button type="submit">Search</button></div>
+    </form>
+</section>
+<section class="stack" aria-labelledby="crops-heading">
+    <h2 id="crops-heading">Harvested crops</h2>
+    @if(Model.CropError is not null) { <p class="alert">@Model.CropError</p> }
+    else if(Model.Crops.Length == 0) { <p class="empty">No crops match your search.</p> }
+    else
+    {
+        <div class="cards">
+        @foreach(var crop in Model.Crops)
+        {
+            <article class="panel product"><p class="category">@crop.Text("category")</p><h3>@crop.Text("cropName")</h3>
+                <p>@crop.Text("location")</p><p class="price">LKR @crop.Text("pricePerUnit") <small>per @crop.Text("unit")</small></p>
+                <p>@crop.Text("quantity") @crop.Text("unit") available</p>
+                <p class="contact">Farmer contact<br><strong>@crop.Text("publicContact")</strong></p>
+            </article>
+        }
+        </div>
+    }
+</section>
+<section class="stack" aria-labelledby="supplier-heading">
+    <h2 id="supplier-heading">Supplier products</h2>
+    @if(Model.ProductError is not null) { <p class="empty">@Model.ProductError</p> }
+    else if(Model.Products.Length == 0) { <p class="empty">No supplier products match your search.</p> }
+    else
+    {
+        <div class="cards">
+        @foreach(var product in Model.Products)
+        {
+            <article class="panel product"><p class="category">@product.Text("category")</p><h3>@product.Text("itemName")</h3>
+                <p>@product.Text("region")</p><p class="price">LKR @product.Text("unitPrice") <small>per @product.Text("unit")</small></p>
+                <p>@product.Text("quantityAvailable") @product.Text("unit") available</p>
+            </article>
+        }
+        </div>
+    }
+</section>
