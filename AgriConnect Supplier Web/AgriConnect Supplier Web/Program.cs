@@ -35,6 +35,24 @@ builder.Services.AddHttpClient<SupplierApiService>(client =>
     return handler;
 });
 
+// 5. Register typed HttpClient for communicating with AdminService (Central Auth & Regions API)
+builder.Services.AddHttpClient<AdminAuthService>(client =>
+{
+    var adminUrl = builder.Configuration["ApiSettings:AdminServiceBaseUrl"] ?? "https://localhost:7289/";
+    client.BaseAddress = new Uri(adminUrl);
+})
+.ConfigurePrimaryHttpMessageHandler(() =>
+{
+    var handler = new HttpClientHandler();
+    // Allow localhost self-signed HTTPS dev certificate during local development
+    if (builder.Environment.IsDevelopment())
+    {
+        handler.ServerCertificateCustomValidationCallback =
+            HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+    }
+    return handler;
+});
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())

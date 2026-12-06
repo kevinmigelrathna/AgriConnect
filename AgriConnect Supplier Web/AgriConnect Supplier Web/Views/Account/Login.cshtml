@@ -1,4 +1,4 @@
-﻿@model AgriConnect.SupplierWeb.Models.SupplierLoginViewModel
+﻿@model AgriConnect.SupplierWeb.Models.RealLoginViewModel
 @{
     // Standalone login screen without the main dashboard navbar
     Layout = null;
@@ -19,6 +19,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 1rem;
         }
 
         .login-card {
@@ -34,56 +35,43 @@
         <div class="text-center mb-4">
             <div class="display-5 text-success mb-2"><i class="bi bi-shop"></i></div>
             <h3 class="fw-bold mb-1">AgriConnect Supplier Portal</h3>
-            <p class="text-muted small mb-0">Dedicated Web Client for Regional Agricultural Suppliers</p>
+            <p class="text-muted small mb-0">Sign in with your approved Supplier credentials</p>
         </div>
 
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success small mb-3" role="alert">
+                <i class="bi bi-check-circle-fill me-1"></i>@TempData["Success"]
+            </div>
+        }
+
         <form asp-action="Login" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
-
-            <div class="mb-3">
-                <label asp-for="SupplierId" class="form-label fw-semibold">Supplier ID</label>
-                <input asp-for="SupplierId" class="form-control" type="number" min="1" />
-                <span asp-validation-for="SupplierId" class="text-danger small"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="SupplierName" class="form-label fw-semibold">Business / Supplier Name</label>
-                <input asp-for="SupplierName" class="form-control" />
-                <span asp-validation-for="SupplierName" class="text-danger small"></span>
-            </div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2 mb-3"></div>
 
             <div class="mb-3">
                 <label asp-for="Email" class="form-label fw-semibold">Email Address</label>
-                <input asp-for="Email" class="form-control" type="email" />
+                <input asp-for="Email" class="form-control" type="email" placeholder="supplier@agriconnect.lk" />
                 <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
 
             <div class="mb-4">
-                <label asp-for="Region" class="form-label fw-semibold">Operating District / Region</label>
-                <select asp-for="Region" class="form-select">
-                    <option value="Anuradhapura">Anuradhapura</option>
-                    <option value="Polonnaruwa">Polonnaruwa</option>
-                    <option value="Kandy">Kandy</option>
-                    <option value="Kurunegala">Kurunegala</option>
-                    <option value="Matale">Matale</option>
-                    <option value="Nuwara Eliya">Nuwara Eliya</option>
-                    <option value="Hambantota">Hambantota</option>
-                    <option value="Badulla">Badulla</option>
-                    <option value="Gampaha">Gampaha</option>
-                    <option value="Colombo">Colombo</option>
-                </select>
-                <span asp-validation-for="Region" class="text-danger small"></span>
+                <label asp-for="Password" class="form-label fw-semibold">Password</label>
+                <input asp-for="Password" class="form-control" type="password" placeholder="Enter your password" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
             </div>
 
             <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
-                <i class="bi bi-shield-lock me-1"></i>Sign In with Supplier JWT
+                <i class="bi bi-shield-lock me-1"></i>Sign In
             </button>
         </form>
 
-        <div class="text-center mt-3">
-            <span class="badge bg-light text-secondary border">
-                Dev JWT Auth Mode (AdminService Ready)
-            </span>
+        <hr class="my-4" />
+
+        <div class="text-center small">
+            <span class="text-muted">New regional supplier?</span>
+            <a asp-action="Register" class="fw-semibold text-success text-decoration-none ms-1">
+                Register an account
+            </a>
         </div>
     </div>
 </body>
