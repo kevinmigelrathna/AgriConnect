@@ -1,0 +1,90 @@
+﻿@model AgriConnect.SupplierWeb.Models.SupplierLoginViewModel
+@{
+    // Standalone login screen without the main dashboard navbar
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Supplier Sign In - AgriConnect</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1b4332 0%, #40916c 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-card {
+            max-width: 440px;
+            width: 100%;
+            border: none;
+            border-radius: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="card login-card shadow-lg p-4">
+        <div class="text-center mb-4">
+            <div class="display-5 text-success mb-2"><i class="bi bi-shop"></i></div>
+            <h3 class="fw-bold mb-1">AgriConnect Supplier Portal</h3>
+            <p class="text-muted small mb-0">Dedicated Web Client for Regional Agricultural Suppliers</p>
+        </div>
+
+        <form asp-action="Login" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="SupplierId" class="form-label fw-semibold">Supplier ID</label>
+                <input asp-for="SupplierId" class="form-control" type="number" min="1" />
+                <span asp-validation-for="SupplierId" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="SupplierName" class="form-label fw-semibold">Business / Supplier Name</label>
+                <input asp-for="SupplierName" class="form-control" />
+                <span asp-validation-for="SupplierName" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label fw-semibold">Email Address</label>
+                <input asp-for="Email" class="form-control" type="email" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-4">
+                <label asp-for="Region" class="form-label fw-semibold">Operating District / Region</label>
+                <select asp-for="Region" class="form-select">
+                    <option value="Anuradhapura">Anuradhapura</option>
+                    <option value="Polonnaruwa">Polonnaruwa</option>
+                    <option value="Kandy">Kandy</option>
+                    <option value="Kurunegala">Kurunegala</option>
+                    <option value="Matale">Matale</option>
+                    <option value="Nuwara Eliya">Nuwara Eliya</option>
+                    <option value="Hambantota">Hambantota</option>
+                    <option value="Badulla">Badulla</option>
+                    <option value="Gampaha">Gampaha</option>
+                    <option value="Colombo">Colombo</option>
+                </select>
+                <span asp-validation-for="Region" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
+                <i class="bi bi-shield-lock me-1"></i>Sign In with Supplier JWT
+            </button>
+        </form>
+
+        <div class="text-center mt-3">
+            <span class="badge bg-light text-secondary border">
+                Dev JWT Auth Mode (AdminService Ready)
+            </span>
+        </div>
+    </div>
+</body>
+</html>
