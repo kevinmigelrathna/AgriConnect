@@ -14,6 +14,8 @@ public sealed class FarmerDbContext(DbContextOptions<FarmerDbContext> options) :
     {
         model.Entity<FarmerProfile>().HasIndex(x => x.UserId).IsUnique();
         model.Entity<SupplyRequest>().Property(x => x.Quantity).HasPrecision(18, 3);
+        model.Entity<SupplyRequest>().Property(x => x.SupplierRequestId).UseIdentityColumn();
+        model.Entity<SupplyRequest>().HasIndex(x => x.SupplierRequestId).IsUnique();
         model.Entity<CropListing>().Property(x => x.Quantity).HasPrecision(18, 3);
         model.Entity<CropListing>().Property(x => x.PricePerUnit).HasPrecision(18, 2);
         model.Entity<SupplyOrder>().Property(x => x.TotalPrice).HasPrecision(18, 2);

@@ -14,6 +14,7 @@ public sealed class FarmerProfile
 
 public sealed class SupplyRequest
 {
+    public int SupplierRequestId { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid FarmerId { get; set; }
     public Guid RegionId { get; set; }
@@ -24,7 +25,7 @@ public sealed class SupplyRequest
     [MaxLength(30)] public string Unit { get; set; } = "";
     [MaxLength(300)] public string DeliveryLocation { get; set; } = "";
     public DateOnly PreferredDate { get; set; }
-    [MaxLength(25), ConcurrencyCheck] public string Status { get; set; } = "PendingQuotations";
+    [MaxLength(25), ConcurrencyCheck] public string Status { get; set; } = "PendingNotification";
     public int Version { get; set; } = 1;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
@@ -55,12 +56,13 @@ public sealed class SupplyOrder
     public Guid SupplierId { get; set; }
     public decimal TotalPrice { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
-    public string Status => "Confirmed";
+    public bool IsConfirmed { get; set; }
+    public string Status => IsConfirmed ? "Confirmed" : "AwaitingSupplier";
 }
 
-public sealed record SupplyInput([Required, StringLength(150)] string ItemName,
-    [Range(typeof(decimal), "0.001", "999999999999999.999")] decimal Quantity,
-    [Required, StringLength(30)] string Unit, [Required, StringLength(300)] string DeliveryLocation,
+public sealed record SupplyInput([Required, StringLength(100)] string ItemName,
+    [Range(typeof(decimal), "1", "2147483647")] decimal Quantity,
+    [Required, StringLength(20)] string Unit, [Required, StringLength(200)] string DeliveryLocation,
     DateOnly PreferredDate, [StringLength(500)] string? Description);
 public sealed record CropInput([Required, StringLength(150)] string CropName,
     [Required, StringLength(100)] string Category, [Required, StringLength(150)] string Location,
@@ -74,7 +76,11 @@ public sealed record ConfirmOrder(Guid QuotationId);
 public sealed record OfficerLookup(Guid Id, Guid RegionId, bool IsActive, string FullName);
 public sealed record Quotation(Guid QuotationId, Guid RequestId, int RequestVersion, Guid SupplierId,
     int Version, string Status, decimal TotalPrice, decimal OfferedQuantity, string Unit,
-    DateTimeOffset ValidUntil, DateOnly EstimatedDeliveryDate);
+    DateTimeOffset? ValidUntil, DateOnly EstimatedDeliveryDate)
+{
+    public int SupplierNumber => int.Parse(SupplierId.ToString("N")[20..], System.Globalization.NumberStyles.HexNumber);
+    public int QuotationNumber => int.Parse(QuotationId.ToString("N")[20..], System.Globalization.NumberStyles.HexNumber);
+}
 public sealed record Decision(Guid VerificationId, Guid RequestId, int RequestVersion, Guid FarmerId,
     Guid OfficerId, string Status, IReadOnlyList<ApprovedQuotation> ApprovedQuotations,
     string? Remarks, DateTimeOffset? DecisionAt);

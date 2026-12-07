@@ -31,6 +31,10 @@ builder.Services.AddHttpClient<PeerClient>(client => client.Timeout = TimeSpan.F
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     .RedactLoggedHeaders(["Authorization", "X-AgriConnect-Service-Key"]);
 
+builder.Services.AddHttpClient<SupplierClient>(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    .RedactLoggedHeaders(["Authorization"]);
+
 var app = builder.Build();
 app.UseExceptionHandler(error => error.Run(async context =>
 {

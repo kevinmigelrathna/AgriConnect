@@ -12,16 +12,11 @@ public static class ApiSecurity
 {
     public static void AddApiSecurity(this IServiceCollection services, IConfiguration config, IWebHostEnvironment environment)
     {
-        var path = Path.Combine(environment.ContentRootPath, config["Jwt:PublicKeyPath"] ?? "Keys/admin-public.pem");
-        RsaSecurityKey? key = null;
-        if (File.Exists(path))
-        {
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(File.ReadAllText(path));
-            key = new RsaSecurityKey(rsa.ExportParameters(false));
-        }
-        else if (!environment.IsDevelopment())
-            throw new InvalidOperationException("The Admin JWT public key is required.");
+        var secret = config["Jwt:Key"];
+        SymmetricSecurityKey? key = !string.IsNullOrWhiteSpace(secret) && System.Text.Encoding.UTF8.GetByteCount(secret) >= 32
+            ? new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(secret)) : null;
+        if (key is null && !environment.IsDevelopment())
+            throw new InvalidOperationException("Configure the shared Admin JWT key (at least 32 UTF-8 bytes).");
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -32,16 +27,25 @@ public static class ApiSecurity
                     ValidIssuer = config["Jwt:Issuer"], ValidAudience = config["Jwt:Audience"],
                     ValidateIssuer = true, ValidateAudience = true, ValidateLifetime = true,
                     IssuerSigningKey = key, ValidateIssuerSigningKey = true,
-                    ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                     RoleClaimType = "role", NameClaimType = "sub", ClockSkew = TimeSpan.FromSeconds(30)
                 };
                 options.Events = new JwtBearerEvents
                 {
                     OnTokenValidated = context =>
                     {
-                        if (key is null || !Guid.TryParse(context.Principal?.FindFirst("sub")?.Value, out var id) ||
-                            id == Guid.Empty || !context.Principal!.HasClaim("token_use", "user"))
+                        var identity = context.Principal?.Identity as ClaimsIdentity;
+                        var subject = identity?.FindFirst("sub") ?? identity?.FindFirst(ClaimTypes.NameIdentifier);
+                        if (key is null || identity is null || !UserIdentity.TryNormalize(subject?.Value, out var id) ||
+                            (identity.FindFirst("token_use") is { } use && use.Value != "user"))
+                        {
                             context.Fail("Invalid user identity.");
+                            return Task.CompletedTask;
+                        }
+                        foreach (var claim in identity.FindAll("sub").ToArray()) identity.RemoveClaim(claim);
+                        identity.AddClaim(new Claim("sub", id.ToString("D")));
+                        foreach (var role in identity.FindAll(ClaimTypes.Role).ToArray())
+                            if (!identity.HasClaim("role", role.Value)) identity.AddClaim(new Claim("role", role.Value));
                         return Task.CompletedTask;
                     }
                 };

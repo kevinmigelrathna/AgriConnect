@@ -20,7 +20,7 @@ public sealed class DashboardController(FarmerDbContext db, PeerClient peers) : 
             FarmerId = farmerId,
             Requests = await db.Requests.CountAsync(x => x.FarmerId == farmerId, ct),
             ActiveCrops = await db.Crops.CountAsync(x => x.FarmerId == farmerId && x.Status == "Active", ct),
-            Orders = await db.Orders.CountAsync(x => x.FarmerId == farmerId, ct)
+            Orders = await db.Orders.CountAsync(x => x.FarmerId == farmerId && x.IsConfirmed, ct)
         });
     }
 

@@ -8,8 +8,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Farmer.API.Controllers;
 
 [ApiController, Authorize(Roles = "Farmer"), Route("api/v1/requests")]
-public sealed class RequestsController(FarmerDbContext db, PeerClient peers) : ControllerBase
+public sealed class RequestsController(FarmerDbContext db, PeerClient peers, SupplierClient supplier, ILogger<RequestsController> logger) : ControllerBase
 {
+    private string Bearer => Request.Headers.Authorization.ToString();
+    private static readonly SemaphoreSlim SupplierWrites = new(1, 1);
+
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) =>
         Ok(await Owned.AsNoTracking().OrderByDescending(x => x.CreatedAt).ToListAsync(ct));
@@ -28,15 +31,57 @@ public sealed class RequestsController(FarmerDbContext db, PeerClient peers) : C
         var subject = Guid.Parse(User.FindFirst("sub")!.Value);
         var profile = await db.Farmers.SingleOrDefaultAsync(x => x.UserId == subject && x.IsActive, ct);
         if (profile is null) return Forbid();
+        if (input.Quantity != decimal.Truncate(input.Quantity)) return BadRequest("Supplier quantities must be whole numbers.");
+        if (supplier.Region(profile.RegionId) is not { Length: > 0 and <= 50 }) return BadRequest("This region has no configured supplier district.");
         var row = new SupplyRequest
         {
             FarmerId = profile.Id, RegionId = profile.RegionId, ItemName = input.ItemName.Trim(),
             Quantity = input.Quantity, Unit = input.Unit.Trim(), DeliveryLocation = input.DeliveryLocation.Trim(),
             Description = input.Description?.Trim() ?? "", PreferredDate = input.PreferredDate
         };
-        db.Requests.Add(row);
-        await db.SaveChangesAsync(ct);
+        await SupplierWrites.WaitAsync(ct);
+        try
+        {
+            db.Requests.Add(row);
+            await db.SaveChangesAsync(ct);
+            // Persist before calling the external service. If notification fails, keep the request retryable.
+            try { await Notify(row, ct); }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException ||
+                ex is OperationCanceledException && !ct.IsCancellationRequested)
+            { logger.LogWarning(ex, "Supplier notification not confirmed for request {RequestId}", row.Id); }
+        }
+        finally { SupplierWrites.Release(); }
         return CreatedAtAction(nameof(Get), new { id = row.Id }, row);
+    }
+
+    [HttpPost("{id:guid}/notify-suppliers")]
+    public async Task<IActionResult> RetryNotification(Guid id, CancellationToken ct)
+    {
+        await SupplierWrites.WaitAsync(ct);
+        try
+        {
+            var row = await Find(id, ct);
+            if (row is null) return NotFound();
+            if (row.Status == "PendingNotification") await Notify(row, ct);
+            return Ok(row);
+        }
+        finally { SupplierWrites.Release(); }
+    }
+
+    private async Task Notify(SupplyRequest row, CancellationToken ct)
+    {
+        await supplier.Notify(row, Bearer, ct);
+        row.Status = "PendingQuotations";
+        await db.SaveChangesAsync(ct);
+    }
+
+    [HttpGet("{id:guid}/quotations")]
+    public async Task<IActionResult> PendingQuotes(Guid id, CancellationToken ct)
+    {
+        var row = await Find(id, ct);
+        if (row is null) return NotFound();
+        if (row.Status != "PendingQuotations") return Conflict();
+        return Ok(await Quotations(row, ct));
     }
 
     [HttpGet("{id:guid}/regional-officers")]
@@ -82,7 +127,7 @@ public sealed class RequestsController(FarmerDbContext db, PeerClient peers) : C
     public async Task<IActionResult> VerificationResult(Guid id, CancellationToken ct)
     {
         var row = await Find(id, ct);
-        if (row is null || row.Status is not ("Approved" or "Rejected" or "Ordered")) return NotFound();
+        if (row is null || row.Status is not ("Approved" or "Rejected" or "Ordered" or "ConfirmingOrder")) return NotFound();
         var decision = await ReadDecision(row, ct);
         return decision is null ? NotFound() : Ok(decision);
     }
@@ -99,25 +144,63 @@ public sealed class RequestsController(FarmerDbContext db, PeerClient peers) : C
     [HttpPost("{id:guid}/order")]
     public async Task<IActionResult> Order(Guid id, ConfirmOrder input, CancellationToken ct)
     {
-        var row = await Find(id, ct);
-        if (row is null) return NotFound();
-        if (row.Status == "Ordered")
+        await SupplierWrites.WaitAsync(ct);
+        try
         {
-            var existing = await db.Orders.SingleAsync(x => x.RequestId == id, ct);
-            return existing.QuotationId == input.QuotationId ? Ok(existing) : Conflict();
+            var row = await Find(id, ct);
+            if (row is null) return NotFound();
+            var existing = await db.Orders.SingleOrDefaultAsync(x => x.RequestId == id, ct);
+            if (existing is not null && existing.QuotationId != input.QuotationId) return Conflict("Retry the same selected quotation.");
+            if (row.Status == "Ordered" && existing is { IsConfirmed: true }) return Ok(existing);
+            if (row.Status is not ("Approved" or "ConfirmingOrder")) return Conflict();
+            var quotation = (await Approved(row, ct, existing is not null)).SingleOrDefault(x => x.QuotationId == input.QuotationId);
+            if (quotation is null) return Conflict("Choose a current approved quotation or reconcile the pending order.");
+            var order = existing ?? new SupplyOrder
+            {
+                RequestId = id, FarmerId = row.FarmerId, SupplierId = quotation.SupplierId,
+                QuotationId = quotation.QuotationId, TotalPrice = quotation.TotalPrice
+            };
+            if (existing is null)
+            {
+                db.Orders.Add(order);
+                row.Status = "ConfirmingOrder";
+                await db.SaveChangesAsync(ct); // Reserve a single selection before changing remote stock.
+            }
+            if (order.TotalPrice != quotation.TotalPrice || order.SupplierId != quotation.SupplierId) return Conflict();
+            try { await supplier.Accept(row, quotation, Bearer, ct); }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                // Supplier explicitly rejected the PATCH (e.g. stock no longer sufficient).
+                // Unlike a timeout, this is a known unsuccessful update; permit a new selection.
+                db.Orders.Remove(order);
+                row.Status = "Approved";
+                await db.SaveChangesAsync(ct);
+                return Conflict("Supplier rejected the quotation acceptance. Refresh and choose an available quotation.");
+            }
+            order.IsConfirmed = true;
+            row.Status = "Ordered";
+            await db.SaveChangesAsync(ct);
+            return Ok(order);
         }
-        if (row.Status != "Approved") return Conflict();
-        var quotation = (await Approved(row, ct)).SingleOrDefault(x => x.QuotationId == input.QuotationId);
-        if (quotation is null) return Conflict("Choose a current approved quotation.");
-        var order = new SupplyOrder
-        {
-            RequestId = id, FarmerId = row.FarmerId, SupplierId = quotation.SupplierId,
-            QuotationId = quotation.QuotationId, TotalPrice = quotation.TotalPrice
-        };
-        db.Orders.Add(order);
-        row.Status = "Ordered";
-        await db.SaveChangesAsync(ct);
-        return Ok(order);
+        finally { SupplierWrites.Release(); }
+    }
+
+    [HttpGet("{id:guid}/pending-order")]
+    public async Task<IActionResult> PendingOrder(Guid id, CancellationToken ct)
+    {
+        var row = await Find(id, ct);
+        if (row is null || row.Status != "ConfirmingOrder") return NotFound();
+        var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.RequestId == id, ct);
+        return order is null ? NotFound() : Ok(order);
+    }
+
+    [HttpGet("{id:guid}/deliveries")]
+    public async Task<IActionResult> Deliveries(Guid id, CancellationToken ct)
+    {
+        var row = await Find(id, ct);
+        if (row is null || row.Status != "Ordered") return NotFound();
+        var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.RequestId == id && x.IsConfirmed, ct);
+        return order is null ? NotFound() : Ok(await supplier.Deliveries(order, Bearer, ct));
     }
 
     private IQueryable<SupplyRequest> Owned
@@ -143,23 +226,15 @@ public sealed class RequestsController(FarmerDbContext db, PeerClient peers) : C
         return result;
     }
 
-    private async Task<List<Quotation>> Approved(SupplyRequest row, CancellationToken ct)
+    private async Task<List<Quotation>> Approved(SupplyRequest row, CancellationToken ct, bool includeAccepted = false)
     {
         var decision = await ReadDecision(row, ct);
         if (decision?.Status != "Approved") return [];
-        return (await Quotations(row, ct)).Where(q => decision.ApprovedQuotations.Any(a =>
+        return (await supplier.Quotations(row, Bearer, ct, includeAccepted)).Where(q => decision.ApprovedQuotations.Any(a =>
             a.QuotationId == q.QuotationId && a.QuotationVersion == q.Version && a.SupplierId == q.SupplierId))
             .OrderBy(q => q.TotalPrice).ToList();
     }
 
-    private async Task<List<Quotation>> Quotations(SupplyRequest row, CancellationToken ct)
-    {
-        var quotes = await peers.ReadAsync<List<Quotation>>("Supplier", $"api/v1/quotations?requestId={row.Id:D}", ct) ?? [];
-        if (quotes.Any(q => q is null || q.RequestId != row.Id) || quotes.Select(q => q.QuotationId).Distinct().Count() != quotes.Count)
-            throw new System.Text.Json.JsonException("Inconsistent supplier quotation data.");
-        return quotes.Where(q => q.Status == "Submitted" && q.RequestVersion == row.Version && q.Version > 0 &&
-            q.QuotationId != Guid.Empty && q.SupplierId != Guid.Empty && q.TotalPrice > 0 &&
-            q.OfferedQuantity >= row.Quantity && q.Unit.Equals(row.Unit, StringComparison.OrdinalIgnoreCase) &&
-            q.ValidUntil > DateTimeOffset.UtcNow).ToList();
-    }
+    private Task<List<Quotation>> Quotations(SupplyRequest row, CancellationToken ct) =>
+        supplier.Quotations(row, Bearer, ct);
 }
