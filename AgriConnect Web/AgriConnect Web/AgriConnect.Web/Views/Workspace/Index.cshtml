@@ -1,0 +1,134 @@
+@model Workspace
+@{ ViewData["Title"] = Model.Role + " workspace"; }
+<div class="heading"><h1>@Model.Role workspace</h1><p>@User.Identity?.Name</p></div>
+@foreach(var error in Model.Errors) { <p class="alert" role="alert">@error</p> }
+@if(Model.NeedsProfile)
+{
+    <section class="panel stack">
+    @if(Model.Role == "Farmer")
+    {
+        <h2>Register your farmer profile</h2>
+        <form action="/workspace/register" method="post" asp-antiforgery="true" class="form">
+            <label>Full name<input name="fullName" required maxlength="150"></label>
+            <label>Region ID<input name="regionId" required></label>
+            <button type="submit">Register</button>
+        </form>
+    }
+    else { <p>Ask the platform administrator to provision your officer profile and assign your region.</p> }
+    </section>
+}
+else
+{
+    @if(Model.Summary.ValueKind == JsonValueKind.Object)
+    {
+        <section class="stats" aria-label="Dashboard totals">
+        @foreach(var item in Model.Summary.EnumerateObject().Where(item => item.Value.ValueKind == JsonValueKind.Number))
+        {
+            <div class="panel stat"><strong>@item.Value</strong><span>@System.Text.RegularExpressions.Regex.Replace(item.Name, "(?<!^)([A-Z])", " $1")</span></div>
+        }
+        </section>
+    }
+    @if(Model.Role == "Farmer")
+    {
+        <section class="panel stack"><h2>New supply request</h2>
+        <form action="/workspace/requests" method="post" asp-antiforgery="true" class="form">
+            <label>Item name<input name="itemName" required maxlength="100"></label>
+            <label>Quantity<input name="quantity" type="number" min="1" max="2147483647" step="1" required></label>
+            <label>Unit<input name="unit" required maxlength="20" placeholder="kg, bags, or units"></label>
+            <label>Delivery location<input name="deliveryLocation" required maxlength="200"></label>
+            <label>Preferred date<input name="preferredDate" type="date" required></label>
+            <label>Notes<textarea name="description" maxlength="500" rows="2"></textarea></label>
+            <button type="submit">Submit request</button>
+        </form></section>
+    }
+    @if(Model.Role != "Admin")
+    {
+        <section class="panel stack"><h2>@(Model.Role == "Farmer" ? "My supply requests" : "Assigned requests")</h2>
+        @if(Model.Requests.Length == 0) { <p class="muted">No requests to display.</p> }
+        @foreach(var row in Model.Requests)
+        {
+            <article class="row"><div><strong>@row.Text("itemName")</strong><p>@row.Text("quantity") @row.Text("unit") · @row.Text("deliveryLocation") · @row.Text("preferredDate")</p></div>
+            <span class="status">@row.Text("status")</span>
+            @if(Model.Role == "Farmer") { <a class="button quiet" href="/workspace/requests/@row.Id()">View request</a> }
+            else if(row.Text("status") == "UnderVerification")
+            {
+                <form action="/workspace/verifications" method="post" asp-antiforgery="true">
+                    <input type="hidden" name="requestId" value="@row.Id()"><input type="hidden" name="requestVersion" value="@row.Text("version")">
+                    <button type="submit" class="quiet">Open verification</button>
+                </form>
+            }
+            </article>
+        }
+        </section>
+        <section class="panel stack"><h2>@(Model.Role == "Farmer" ? "Orders" : "Verifications")</h2>
+        @if(Model.Records.Length == 0) { <p class="muted">No records to display.</p> }
+        @foreach(var row in Model.Records)
+        {
+            <article class="row">
+                @if(Model.Role == "Farmer") { <a href="/workspace/requests/@row.Id("requestId")">View order request</a><strong>LKR @row.Text("totalPrice")</strong> }
+                else { <a href="/workspace/verifications/@row.Id()">@row.Text("itemName")</a> }
+                <span class="status">@row.Text("status")</span>
+            </article>
+        }</section>
+        <section class="panel stack"><h2>Recommendations</h2>
+        @if(Model.Advice.Length == 0) { <p class="muted">No recommendations to display.</p> }
+        @foreach(var advice in Model.Advice)
+        {
+            <article class="row"><div><strong>@advice.Text("title")</strong><p>@advice.Text("advice")</p></div>
+            @if(Model.Role == "Officer" && advice.Text("status") == "Published")
+            {
+                <form action="/workspace/recommendations/@advice.Id()/withdraw" method="post" asp-antiforgery="true"><button class="quiet">Withdraw</button></form>
+            }</article>
+        }</section>
+    }
+    @if(Model.Role == "Farmer")
+    {
+        <section class="panel stack"><h2>Publish a crop</h2>
+        <form action="/workspace/crops" method="post" asp-antiforgery="true" class="form">
+            <label>Crop name<input name="cropName" required maxlength="150"></label>
+            <label>Category<input name="category" required maxlength="100"></label>
+            <label>Location<input name="location" required maxlength="150"></label>
+            <label>Public contact<input name="publicContact" maxlength="100" required><small>Shown on the public marketplace.</small></label>
+            <label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required></label>
+            <label>Unit<input name="unit" maxlength="30" required></label>
+            <label>Price per unit (LKR)<input name="pricePerUnit" type="number" min="0.01" step="0.01" required></label>
+            <button type="submit">Publish crop</button>
+        </form>
+        @foreach(var crop in Model.Crops)
+        {
+            <article class="row"><strong>@crop.Text("cropName")</strong><span class="status">@crop.Text("status")</span>
+            @if(crop.Text("status") == "Active")
+            {
+                <form action="/workspace/crops/@crop.Id()/sold" method="post" asp-antiforgery="true"><button class="quiet">Mark sold</button></form>
+            }</article>
+        }</section>
+    }
+    @if(Model.Role == "Admin")
+    {
+        <section class="panel stack"><h2>Accounts</h2>
+        @if(Model.Records.Length == 0) { <p class="muted">No accounts to display.</p> }
+        @foreach(var account in Model.Records)
+        {
+            var id = account.Id("userId");
+            if(id == Guid.Empty) id = account.Id();
+            var active = account.Flag("isActive");
+            <article class="row"><div><strong>@account.Text("fullName")</strong><p>@account.Text("email") · @account.Text("role")</p></div>
+            <span class="status">@(active ? "Active" : "Inactive")</span>
+            @if(id != Guid.Empty && id.ToString("D") != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
+            {
+                <form action="/workspace/users/@id/status" method="post" asp-antiforgery="true">
+                    <input type="hidden" name="isActive" value="@(!active ? "true" : "false")">
+                    <button class="quiet">@(active ? "Deactivate" : "Activate")</button>
+                </form>
+            }</article>
+        }</section>
+        <section class="panel stack"><h2>Recent activity</h2>
+        @{ var activity = Model.Summary.Field("recentActivities").Rows(); }
+        @if(activity.Length == 0) { <p class="muted">No activity to display.</p> }
+        @foreach(var item in activity)
+        {
+            <article class="row"><div><strong>@item.Text("title")</strong><p>@item.Text("type") · @item.Text("occurredAt")</p></div><span class="status">@item.Text("status")</span></article>
+        }
+        </section>
+    }
+}
