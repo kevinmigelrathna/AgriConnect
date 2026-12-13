@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using AgriConnect.AdminService.Data;
 using AgriConnect.AdminService.DTOs;
 using AgriConnect.AdminService.Models;
@@ -50,13 +50,15 @@ namespace AgriConnect.AdminService.Controllers
             // Normalize role casing (e.g., "supplier" -> "Supplier")
             var normalizedRole = AllowedSelfRoles.First(r => r.Equals(dto.Role, StringComparison.OrdinalIgnoreCase));
 
+            var region = await _context.Regions.FirstOrDefaultAsync(r => r.IsActive && r.Name.ToLower() == dto.Region.Trim().ToLower());
+            if (region == null) return BadRequest(new { message = "Choose an active agricultural district." });
             var user = new User
             {
                 FullName = dto.FullName.Trim(),
                 Email = normalizedEmail,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
                 Role = normalizedRole,
-                Region = dto.Region.Trim(),
+                Region = region.Name,
                 PhoneNumber = dto.PhoneNumber?.Trim(),
                 // Farmers can log in immediately; Suppliers & Officers require Admin verification
                 IsApproved = normalizedRole.Equals("Farmer", StringComparison.OrdinalIgnoreCase),

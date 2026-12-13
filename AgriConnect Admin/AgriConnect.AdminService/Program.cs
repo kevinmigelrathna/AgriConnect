@@ -1,4 +1,5 @@
 using System.Text;
+using System.Security.Claims;
 using AgriConnect.AdminService.Data;
 using AgriConnect.AdminService.Models;
 using AgriConnect.AdminService.Services;
@@ -33,6 +34,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                if (!int.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+                { context.Fail("Invalid account."); return; }
+                var db = context.HttpContext.RequestServices.GetRequiredService<AdminDbContext>();
+                if (!await db.Users.AnyAsync(u => u.Id == id && u.IsActive && u.IsApproved, context.HttpContext.RequestAborted))
+                    context.Fail("Account is no longer active or approved.");
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -60,11 +72,18 @@ if (!EF.IsDesignTime)
 
     if (!db.Users.Any(u => u.Role == "Admin"))
     {
+        var initialPassword = builder.Configuration["Bootstrap:AdminPassword"];
+        if (string.IsNullOrWhiteSpace(initialPassword))
+        {
+            if (!app.Environment.IsDevelopment())
+                throw new InvalidOperationException("Set Bootstrap:AdminPassword to initialize the first administrator.");
+            initialPassword = "Admin@123"; // Existing local development login only.
+        }
         db.Users.Add(new User
         {
             FullName = "System Administrator",
             Email = "admin@agriconnect.lk",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123"),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(initialPassword),
             Role = "Admin",
             Region = "Colombo",
             PhoneNumber = "0112345678",

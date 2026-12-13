@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using AgriConnect.AdminService.Data;
 using AgriConnect.AdminService.DTOs;
 using AgriConnect.AdminService.Models;
@@ -93,9 +93,9 @@ namespace AgriConnect.AdminService.Controllers
 
             // Prevent an admin from accidentally suspending their own active account
             var currentAdminId = GetCurrentAdminId();
-            if (user.Id == currentAdminId && dto.IsActive == false)
+            if (user.Role == "Admin" && (dto.IsActive == false || dto.IsApproved == false))
             {
-                return BadRequest(new { message = "You cannot suspend your own administrator account." });
+                return BadRequest(new { message = "Administrator accounts cannot be suspended or unapproved through this endpoint." });
             }
 
             var changes = new List<string>();
@@ -169,9 +169,9 @@ namespace AgriConnect.AdminService.Controllers
             var user = await _context.Users.FindAsync(id);
             if (user == null) return NotFound(new { message = $"User #{id} not found." });
 
-            if (user.Id == GetCurrentAdminId())
+            if (user.Role == "Admin" || user.Id == GetCurrentAdminId())
             {
-                return BadRequest(new { message = "You cannot delete your own administrator account." });
+                return BadRequest(new { message = "Administrator accounts cannot be deleted through this endpoint." });
             }
 
             _context.Users.Remove(user);

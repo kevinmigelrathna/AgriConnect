@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using AgriConnect.AdminService.Data;
 using AgriConnect.AdminService.DTOs;
 using AgriConnect.AdminService.Models;
@@ -26,6 +26,8 @@ namespace AgriConnect.AdminService.Controllers
         [AllowAnonymous]
         public async Task<ActionResult<IEnumerable<Region>>> GetRegions([FromQuery] bool includeInactive = false)
         {
+            if (includeInactive && User.Identity?.IsAuthenticated != true) return Unauthorized();
+            if (includeInactive && !User.IsInRole("Admin")) return Forbid();
             var query = _context.Regions.AsQueryable();
             if (!includeInactive)
             {
@@ -83,7 +85,10 @@ namespace AgriConnect.AdminService.Controllers
             var region = await _context.Regions.FindAsync(id);
             if (region == null) return NotFound(new { message = $"Region #{id} not found." });
 
-            region.Name = dto.Name.Trim();
+            var cleanName = dto.Name.Trim();
+            if (await _context.Regions.AnyAsync(r => r.Id != id && r.Name.ToLower() == cleanName.ToLower()))
+                return Conflict(new { message = "A district with this name already exists." });
+            region.Name = cleanName;
             region.Province = dto.Province.Trim();
             region.IsActive = dto.IsActive;
 
