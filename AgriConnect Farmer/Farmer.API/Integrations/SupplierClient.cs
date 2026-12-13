@@ -10,13 +10,27 @@ public sealed class SupplierClient(HttpClient http, IConfiguration config)
 {
     // Distinct namespaces for external quotation/supplier IDs. No lossy GUID-to-int conversion.
     public static Guid ExternalId(int id, string kind) => Guid.Parse($"{kind}-0000-4000-8000-{id:x12}");
-    public string? Region(Guid regionId) => config[$"SupplierIntegration:Regions:{regionId:D}"]?.Trim();
+    public async Task<string?> Region(Guid regionId, CancellationToken ct)
+    {
+        int id;
+        if (regionId == Guid.Parse("11111111-1111-4111-8111-111111111111")) id = 3;
+        else if (regionId.ToString("D").StartsWith("a91c0004-0000-4000-8000-", StringComparison.Ordinal) &&
+            int.TryParse(regionId.ToString("N")[20..], System.Globalization.NumberStyles.HexNumber, null, out var number) && number > 0) id = number;
+        else return config[$"SupplierIntegration:Regions:{regionId:D}"]?.Trim();
+        if (!Uri.TryCreate(config["ServiceUrls:AdminApi"], UriKind.Absolute, out var url) ||
+            url.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(url.UserInfo) || !url.AbsolutePath.EndsWith('/'))
+            throw new HttpRequestException("Invalid Admin API URL.");
+        var regions = await http.GetFromJsonAsync<List<AdminRegion>>(new Uri(url, "api/regions"), ct)
+            ?? throw new JsonException("Missing Admin regions.");
+        return regions.SingleOrDefault(r => r.Id == id && r.IsActive)?.Name;
+    }
+    private sealed record AdminRegion(int Id, string Name, bool IsActive);
 
     public async Task Notify(SupplyRequest row, string bearer, CancellationToken ct)
     {
-        var region = Region(row.RegionId);
+        var region = await Region(row.RegionId, ct);
         if (string.IsNullOrWhiteSpace(region) || region.Length > 50)
-            throw new InvalidOperationException("Configure the supplier district for this region.");
+            throw new HttpRequestException("Configure an active supplier district for this region.");
         var message = $"Address: {row.DeliveryLocation}; {row.PreferredDate:yyyy-MM-dd}; unit: {row.Unit}";
         var notification = await Send<Notification>(HttpMethod.Post, "api/notifications/regional", bearer, ct,
             new { supplyRequestId = row.SupplierRequestId, region, itemName = row.ItemName,
@@ -32,8 +46,9 @@ public sealed class SupplierClient(HttpClient http, IConfiguration config)
         if (quotes.Any(q => q is null || q.SupplyRequestId != row.SupplierRequestId) ||
             quotes.Select(q => q.Id).Distinct().Count() != quotes.Count)
             throw new JsonException("Inconsistent supplier quotations.");
+        var region = await Region(row.RegionId, ct) ?? throw new HttpRequestException("Unknown or inactive region.");
         var items = await Send<List<Inventory>>(HttpMethod.Get, "api/inventory?region=" +
-            Uri.EscapeDataString(Region(row.RegionId) ?? throw new InvalidOperationException("Unknown region.")), bearer, ct);
+            Uri.EscapeDataString(region), bearer, ct);
         var result = new List<Quotation>();
         foreach (var q in quotes)
         {
@@ -42,7 +57,7 @@ public sealed class SupplierClient(HttpClient http, IConfiguration config)
                 !(q.Status == "Pending" || includeAccepted && q.Status == "Accepted")) continue;
             var item = items.SingleOrDefault(i => i.Id == q.InventoryItemId);
             if (item is null || item.SupplierId != q.SupplierId ||
-                !string.Equals(item.Region, Region(row.RegionId), StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(item.Region, region, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(item.Unit, row.Unit, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(item.ItemName, row.ItemName, StringComparison.OrdinalIgnoreCase) ||
                 (q.Status == "Pending" && item.QuantityAvailable < q.QuotedQuantity)) continue;

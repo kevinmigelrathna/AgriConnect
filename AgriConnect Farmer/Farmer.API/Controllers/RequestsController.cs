@@ -32,7 +32,7 @@ public sealed class RequestsController(FarmerDbContext db, PeerClient peers, Sup
         var profile = await db.Farmers.SingleOrDefaultAsync(x => x.UserId == subject && x.IsActive, ct);
         if (profile is null) return Forbid();
         if (input.Quantity != decimal.Truncate(input.Quantity)) return BadRequest("Supplier quantities must be whole numbers.");
-        if (supplier.Region(profile.RegionId) is not { Length: > 0 and <= 50 }) return BadRequest("This region has no configured supplier district.");
+        if (await supplier.Region(profile.RegionId, ct) is not { Length: > 0 and <= 50 }) return BadRequest("This region has no configured supplier district.");
         var row = new SupplyRequest
         {
             FarmerId = profile.Id, RegionId = profile.RegionId, ItemName = input.ItemName.Trim(),
