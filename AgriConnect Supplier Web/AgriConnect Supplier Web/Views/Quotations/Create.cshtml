@@ -1,0 +1,90 @@
+﻿@model AgriConnect.SupplierWeb.Models.QuotationDto
+@{
+    ViewData["Title"] = "Submit Quotation";
+    var inventoryItems = ViewBag.InventoryItems as List<AgriConnect.SupplierWeb.Models.InventoryItemDto> ?? new();
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card shadow-sm border-0 p-4">
+            <h4 class="fw-bold mb-3"><i class="bi bi-send-check text-success me-2"></i>Submit Price Quotation</h4>
+            <p class="text-muted small">
+                Total price is calculated automatically by SupplierService based on the selected item's unit price and quantity.
+            </p>
+
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="SupplyRequestId" class="form-label fw-semibold">Farmer Supply Request ID</label>
+                    <input asp-for="SupplyRequestId" class="form-control" type="number" min="1" />
+                    <span asp-validation-for="SupplyRequestId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="InventoryItemId" class="form-label fw-semibold">Select Inventory Item</label>
+                    <select asp-for="InventoryItemId" class="form-select" id="inventorySelect">
+                        <option value="">-- Choose from your stock --</option>
+                        @foreach (var item in inventoryItems)
+                        {
+                            <option value="@item.Id" data-price="@item.UnitPrice">
+                                @item.ItemName (@item.QuantityAvailable @item.Unit available - Rs. @item.UnitPrice.ToString("N2")/@item.Unit)
+                            </option>
+                        }
+                    </select>
+                    <span asp-validation-for="InventoryItemId" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="QuotedQuantity" class="form-label fw-semibold">Quoted Quantity</label>
+                        <input asp-for="QuotedQuantity" class="form-control" type="number" min="1" id="qtyInput" />
+                        <span asp-validation-for="QuotedQuantity" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="EstimatedDeliveryDate" class="form-label fw-semibold">Estimated Delivery Date</label>
+                        <input asp-for="EstimatedDeliveryDate" class="form-control" type="date" />
+                    </div>
+                </div>
+
+                <!-- Live estimated total preview -->
+                <div class="alert alert-light border d-flex justify-content-between align-items-center mb-4">
+                    <span class="fw-semibold">Estimated Total:</span>
+                    <span class="fs-5 fw-bold text-success" id="estimatedTotal">Rs. 0.00</span>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-success">Submit Quotation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Dynamically updates the estimated quotation total with strict DOM type checks
+        function updateEstimate() {
+            const select = document.getElementById('inventorySelect');
+            const qtyInput = document.getElementById('qtyInput');
+            const totalEl = document.getElementById('estimatedTotal');
+
+            if (!(select instanceof HTMLSelectElement) || !(qtyInput instanceof HTMLInputElement) || !totalEl) {
+                return;
+            }
+
+            const selectedOption = select.options[select.selectedIndex];
+            const price = parseFloat(selectedOption?.getAttribute('data-price') || '0');
+            const qty = parseInt(qtyInput.value || '0', 10);
+            const total = price * qty;
+
+            totalEl.innerText =
+                'Rs. ' + total.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        document.getElementById('inventorySelect')?.addEventListener('change', updateEstimate);
+        document.getElementById('qtyInput')?.addEventListener('input', updateEstimate);
+        updateEstimate();
+    </script>
+}

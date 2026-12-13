@@ -1,23 +1,23 @@
 {
   "format": 1,
   "restore": {
-    "E:\\Projects\\AgriConnect\\AgriConnect Web\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj": {}
+    "C:\\Users\\Kevin Migelratna\\Downloads\\AgriConnect-Final\\AgriConnect-main\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj": {}
   },
   "projects": {
-    "E:\\Projects\\AgriConnect\\AgriConnect Web\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj": {
+    "C:\\Users\\Kevin Migelratna\\Downloads\\AgriConnect-Final\\AgriConnect-main\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "E:\\Projects\\AgriConnect\\AgriConnect Web\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj",
+        "projectUniqueName": "C:\\Users\\Kevin Migelratna\\Downloads\\AgriConnect-Final\\AgriConnect-main\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj",
         "projectName": "AgriConnect.Web",
-        "projectPath": "E:\\Projects\\AgriConnect\\AgriConnect Web\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj",
-        "packagesPath": "C:\\Users\\user\\.nuget\\packages\\",
-        "outputPath": "E:\\Projects\\AgriConnect\\AgriConnect Web\\AgriConnect Web\\AgriConnect.Web\\obj\\",
+        "projectPath": "C:\\Users\\Kevin Migelratna\\Downloads\\AgriConnect-Final\\AgriConnect-main\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj",
+        "packagesPath": "C:\\Users\\Kevin Migelratna\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Kevin Migelratna\\Downloads\\AgriConnect-Final\\AgriConnect-main\\AgriConnect Web\\AgriConnect.Web\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
         ],
         "configFilePaths": [
-          "C:\\Users\\user\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Users\\Kevin Migelratna\\AppData\\Roaming\\NuGet\\NuGet.Config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
@@ -70,7 +70,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\11.0.101/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\11.0.100/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.AspNetCore": "(,10.0.32767]",
             "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",

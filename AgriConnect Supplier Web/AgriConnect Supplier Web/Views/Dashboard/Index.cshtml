@@ -1,0 +1,131 @@
+﻿@model AgriConnect.SupplierWeb.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Welcome, @Model.SupplierName</h2>
+        <p class="text-muted mb-0">
+            Operating Region: <span class="badge bg-success">@Model.Region</span>
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Inventory" asp-action="Create" class="btn btn-success">
+            <i class="bi bi-plus-circle me-1"></i>Add Inventory
+        </a>
+        <a asp-controller="Quotations" asp-action="Create" class="btn btn-outline-success">
+            <i class="bi bi-send me-1"></i>Submit Quotation
+        </a>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card card-kpi shadow-sm p-3 border-start border-4 border-success">
+            <div class="text-muted small">Inventory Items</div>
+            <div class="fs-2 fw-bold">@Model.TotalInventoryItems</div>
+            <div class="small @(Model.LowStockCount > 0 ? "text-danger" : "text-success")">
+                <i class="bi bi-exclamation-circle me-1"></i>@Model.LowStockCount low stock items
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-kpi shadow-sm p-3 border-start border-4 border-primary">
+            <div class="text-muted small">Quotations</div>
+            <div class="fs-2 fw-bold">@Model.PendingQuotationsCount <span class="fs-6 fw-normal text-muted">Pending</span></div>
+            <div class="small text-success">
+                <i class="bi bi-check2-all me-1"></i>@Model.AcceptedQuotationsCount accepted orders
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-kpi shadow-sm p-3 border-start border-4 border-warning">
+            <div class="text-muted small">Active Deliveries</div>
+            <div class="fs-2 fw-bold">@Model.ActiveDeliveriesCount</div>
+            <div class="small text-muted">Pending / Dispatched</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-kpi shadow-sm p-3 border-start border-4 border-danger">
+            <div class="text-muted small">Regional Alerts</div>
+            <div class="fs-2 fw-bold">@Model.UnreadNotificationsCount</div>
+            <div class="small text-muted">Unread in @Model.Region</div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Regional Alerts & Active Deliveries -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-bell-fill text-success me-2"></i>Recent Regional Supply Alerts</h5>
+                <a asp-controller="Notifications" asp-action="Index" class="btn btn-sm btn-outline-secondary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.RecentNotifications.Any())
+                {
+                    <div class="p-4 text-center text-muted">No regional alerts for @Model.Region yet.</div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var n in Model.RecentNotifications)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-semibold">
+                                        @if (!n.IsRead)
+                                        {
+                                            <span class="badge bg-danger me-1">NEW</span>
+                                        }
+                                        @n.ItemName (@n.RequestedQuantity units) - Request #@n.SupplyRequestId
+                                    </div>
+                                    <div class="small text-muted">@n.Message</div>
+                                </div>
+                                <a asp-controller="Quotations" asp-action="Create"
+                                   asp-route-supplyRequestId="@n.SupplyRequestId"
+                                   asp-route-requestedQty="@n.RequestedQuantity"
+                                   class="btn btn-sm btn-success">Quote</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-truck text-warning me-2"></i>Active Deliveries</h5>
+                <a asp-controller="Deliveries" asp-action="Index" class="btn btn-sm btn-outline-secondary">Manage</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.ActiveDeliveries.Any())
+                {
+                    <div class="p-4 text-center text-muted">No active deliveries right now.</div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var d in Model.ActiveDeliveries)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-semibold">Delivery #@d.Id (Quote #@d.QuotationId)</div>
+                                    <div class="small text-muted">@d.DeliveryAddress</div>
+                                </div>
+                                <span class="badge @(d.Status == "Dispatched" ? "bg-info text-dark" : "bg-warning text-dark")">
+                                    @d.Status
+                                </span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

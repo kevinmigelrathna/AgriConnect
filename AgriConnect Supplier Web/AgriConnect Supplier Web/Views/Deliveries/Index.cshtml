@@ -1,0 +1,112 @@
+﻿@model List<AgriConnect.SupplierWeb.Models.DeliveryDto>
+@{
+    ViewData["Title"] = "Delivery Tracking";
+    var acceptedQuotes = ViewBag.AcceptedQuotations as List<AgriConnect.SupplierWeb.Models.QuotationDto> ?? new();
+}
+
+<h2 class="fw-bold mb-4"><i class="bi bi-truck text-success me-2"></i>Delivery Management</h2>
+
+<!-- Schedule a new delivery for an accepted quotation -->
+<div class="card shadow-sm border-0 p-4 mb-4">
+    <h5 class="fw-bold mb-3">Schedule Delivery for Accepted Quotation</h5>
+    @if (!acceptedQuotes.Any())
+    {
+        <div class="text-muted small">
+            No <strong>Accepted</strong> quotations available yet. Once a Farmer accepts your quotation, you can schedule its delivery here.
+        </div>
+    }
+    else
+    {
+        <form asp-action="Create" method="post" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Accepted Quotation</label>
+                <select name="QuotationId" class="form-select" required>
+                    @foreach (var q in acceptedQuotes)
+                    {
+                        <option value="@q.Id">Quote #@q.Id (Request #@q.SupplyRequestId - Rs. @q.TotalPrice.ToString("N2"))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Delivery Address</label>
+                <input name="DeliveryAddress" class="form-control" placeholder="e.g., No. 45, Mihintale Road, Anuradhapura" required />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-success w-100">Schedule</button>
+            </div>
+        </form>
+    }
+</div>
+
+<!-- Existing Deliveries Table -->
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Delivery #</th>
+                    <th>Quotation #</th>
+                    <th>Delivery Address</th>
+                    <th>Status</th>
+                    <th>Dispatched</th>
+                    <th>Delivered</th>
+                    <th class="text-end">Update Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">No deliveries scheduled yet.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var d in Model)
+                    {
+                        var badgeClass = d.Status switch
+                        {
+                            "Delivered" => "bg-success",
+                            "Dispatched" => "bg-info text-dark",
+                            _ => "bg-warning text-dark"
+                        };
+                        <tr>
+                            <td class="fw-semibold">#@d.Id</td>
+                            <td>Quote #@d.QuotationId</td>
+                            <td>@d.DeliveryAddress</td>
+                            <td><span class="badge @badgeClass">@d.Status</span></td>
+                            <td>@(d.DispatchedDate?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                            <td>@(d.DeliveredDate?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                            <td class="text-end">
+                                @if (d.Status == "Pending")
+                                {
+                                    <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@d.Id" />
+                                        <input type="hidden" name="status" value="Dispatched" />
+                                        <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold">
+                                            Mark Dispatched
+                                        </button>
+                                    </form>
+                                }
+                                else if (d.Status == "Dispatched")
+                                {
+                                    <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@d.Id" />
+                                        <input type="hidden" name="status" value="Delivered" />
+                                        <button type="submit" class="btn btn-sm btn-success fw-semibold">
+                                            Mark Delivered
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill"></i> Completed</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
