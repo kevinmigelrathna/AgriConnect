@@ -25,18 +25,21 @@ public sealed class AccountController(ApiClient api, IConfiguration config) : Co
         {
             var login = await api.Send("Admin", config["Integration:AdminLoginPath"]!, ct,
                 method: HttpMethod.Post, body: new { Email = email.Trim(), Password = password });
-            var token = login.Text("accessToken");
+            var token = login.Text("token");
             if (string.IsNullOrWhiteSpace(token) || !DateTimeOffset.TryParse(login.Text("expiresAt"), out var expiry) ||
                 expiry <= DateTimeOffset.UtcNow)
                 return Failed("The sign-in service returned an invalid session.");
             var account = await api.Send("Admin", config["Integration:AdminMePath"]!, ct, token);
             var role = account.Text("role");
-            if (!account.Flag("isActive") || !ValidUserId(account.Text("userId")) || role is not ("Farmer" or "Officer" or "Admin"))
+            if (!account.Flag("isActive") || !account.Flag("isApproved") || !ValidUserId(account.Text("id")))
                 return Failed("An active Farmer, Officer, or Admin account is required.");
+
+            if (role == "Supplier") return Redirect(config["Integration:SupplierPortalUrl"]!);
+            if (role is not ("Farmer" or "Officer" or "Admin")) return Failed("This role cannot access the main workspace.");
 
             var identity = new ClaimsIdentity(
             [
-                new Claim(ClaimTypes.NameIdentifier, account.Text("userId")),
+                new Claim(ClaimTypes.NameIdentifier, account.Text("id")),
                 new Claim(ClaimTypes.Name, account.Text("fullName")),
                 new Claim(ClaimTypes.Role, role)
             ], CookieAuthenticationDefaults.AuthenticationScheme);

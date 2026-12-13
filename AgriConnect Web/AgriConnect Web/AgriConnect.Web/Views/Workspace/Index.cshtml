@@ -9,8 +9,7 @@
     {
         <h2>Register your farmer profile</h2>
         <form action="/workspace/register" method="post" asp-antiforgery="true" class="form">
-            <label>Full name<input name="fullName" required maxlength="150"></label>
-            <label>Region ID<input name="regionId" required></label>
+            <p>Your name and district will be taken from your approved AgriConnect account.</p>
             <button type="submit">Register</button>
         </form>
     }
@@ -102,33 +101,5 @@ else
                 <form action="/workspace/crops/@crop.Id()/sold" method="post" asp-antiforgery="true"><button class="quiet">Mark sold</button></form>
             }</article>
         }</section>
-    }
-    @if(Model.Role == "Admin")
-    {
-        <section class="panel stack"><h2>Accounts</h2>
-        @if(Model.Records.Length == 0) { <p class="muted">No accounts to display.</p> }
-        @foreach(var account in Model.Records)
-        {
-            var id = account.Id("userId");
-            if(id == Guid.Empty) id = account.Id();
-            var active = account.Flag("isActive");
-            <article class="row"><div><strong>@account.Text("fullName")</strong><p>@account.Text("email") · @account.Text("role")</p></div>
-            <span class="status">@(active ? "Active" : "Inactive")</span>
-            @if(id != Guid.Empty && id.ToString("D") != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
-            {
-                <form action="/workspace/users/@id/status" method="post" asp-antiforgery="true">
-                    <input type="hidden" name="isActive" value="@(!active ? "true" : "false")">
-                    <button class="quiet">@(active ? "Deactivate" : "Activate")</button>
-                </form>
-            }</article>
-        }</section>
-        <section class="panel stack"><h2>Recent activity</h2>
-        @{ var activity = Model.Summary.Field("recentActivities").Rows(); }
-        @if(activity.Length == 0) { <p class="muted">No activity to display.</p> }
-        @foreach(var item in activity)
-        {
-            <article class="row"><div><strong>@item.Text("title")</strong><p>@item.Text("type") · @item.Text("occurredAt")</p></div><span class="status">@item.Text("status")</span></article>
-        }
-        </section>
     }
 }

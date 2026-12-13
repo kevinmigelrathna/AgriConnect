@@ -9,7 +9,7 @@ namespace AgriConnect.Web.Controllers;
 [Authorize(Roles = "Farmer,Officer,Admin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("workspace")]
-public sealed class WorkspaceController(ApiClient api, IConfiguration config) : Controller
+public sealed class WorkspaceController(ApiClient api) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -17,18 +17,12 @@ public sealed class WorkspaceController(ApiClient api, IConfiguration config) : 
         var token = await HttpContext.GetTokenAsync("access_token");
         var errors = new List<string>();
         var role = User.IsInRole("Farmer") ? "Farmer" : User.IsInRole("Officer") ? "Officer" : "Admin";
+        if (role == "Admin") return RedirectToAction("Index", "Admin");
         var service = role;
-        var profile = role == "Admin" ? default : await Read(service, $"api/v1/{role.ToLowerInvariant()}s/me", "Profile", errors, token, ct);
-        if (role != "Admin" && profile.ValueKind != JsonValueKind.Object)
+        var profile = await Read(service, $"api/v1/{role.ToLowerInvariant()}s/me", "Profile", errors, token, ct);
+        if (profile.ValueKind != JsonValueKind.Object)
             return View(new Workspace(role, default, [], [], [], [], errors.Count == 0, errors));
-
-        var summary = await Read(service, role == "Admin" ? Setting("AdminDashboardPath") : "api/v1/dashboard",
-            "Dashboard", errors, token, ct);
-        if (role == "Admin")
-        {
-            var users = await Read(service, Setting("AdminUsersPath"), "Accounts", errors, token, ct);
-            return View(new Workspace(role, summary, [], users.Rows(), [], [], false, errors));
-        }
+        var summary = await Read(service, "api/v1/dashboard", "Dashboard", errors, token, ct);
 
         var requests = await Read(service, "api/v1/requests", "Supply requests", errors, token, ct);
         var records = await Read(service, role == "Farmer" ? "api/v1/orders" : "api/v1/verifications",
@@ -72,8 +66,22 @@ public sealed class WorkspaceController(ApiClient api, IConfiguration config) : 
     }
 
     [Authorize(Roles = "Farmer"), HttpPost("register")]
-    public Task<IActionResult> Register(string fullName, Guid regionId, CancellationToken ct) =>
-        Change("Farmer", "api/v1/farmers/register", new { fullName, regionId }, "/workspace", "Farmer profile created.", ct);
+    public async Task<IActionResult> Register(CancellationToken ct)
+    {
+        try
+        {
+            var token = await HttpContext.GetTokenAsync("access_token");
+            var account = await api.Send("Admin", "api/auth/me", ct, token);
+            var regions = await api.Send("Admin", "api/regions", ct);
+            var regionId = RegionIdentity.ForAccount(account, regions);
+            if (!account.Flag("isActive") || !account.Flag("isApproved") || regionId == Guid.Empty)
+            { TempData["Error"] = "Your account needs an active district and approval."; return LocalRedirect("/workspace"); }
+            return await Change("Farmer", "api/v1/farmers/register", new { fullName = account.Text("fullName"), regionId },
+                "/workspace", "Farmer profile created.", ct);
+        }
+        catch (Exception ex) when (IsServiceFailure(ex, ct))
+        { TempData["Error"] = Message(ex); return LocalRedirect("/workspace"); }
+    }
 
     [Authorize(Roles = "Farmer"), HttpPost("requests")]
     public Task<IActionResult> CreateRequest(string itemName, decimal quantity, string unit,
@@ -142,14 +150,6 @@ public sealed class WorkspaceController(ApiClient api, IConfiguration config) : 
     [Authorize(Roles = "Officer"), HttpPost("recommendations/{id:guid}/withdraw")]
     public Task<IActionResult> Withdraw(Guid id, CancellationToken ct) =>
         Change("Officer", $"api/v1/recommendations/{id:D}/withdraw", null, "/workspace", "Recommendation withdrawn.", ct);
-
-    [Authorize(Roles = "Admin"), HttpPost("users/{id:guid}/status")]
-    public Task<IActionResult> UserStatus(Guid id, bool? isActive, CancellationToken ct) =>
-        isActive.HasValue ? Change("Admin", $"{Setting("AdminUsersPath").TrimEnd('/')}/{id:D}/status",
-            new { isActive }, "/workspace", "Account status updated.", ct, HttpMethod.Patch)
-            : Task.FromResult<IActionResult>(BadRequest());
-
-    private string Setting(string name) => config[$"Integration:{name}"]!;
 
     private IActionResult DetailFailure(List<string> errors)
     {

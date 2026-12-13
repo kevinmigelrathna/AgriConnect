@@ -1,3 +1,4 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration SiteConfig
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>@ViewData["Title"] · AgriConnect</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true"></head>
@@ -6,9 +7,10 @@
 <header class="top"><nav class="wrap nav" aria-label="Main navigation">
 <a class="brand" href="/">Agri<span>Connect</span></a>
 <div class="nav-links"><a href="/marketplace">Marketplace</a>
+<a href="@(SiteConfig["Integration:SupplierPortalUrl"])">Supplier portal</a>
 @if(User.Identity?.IsAuthenticated == true)
 {
-    <a href="/workspace">Workspace</a><form method="post" action="/account/logout" asp-antiforgery="true"><button class="quiet">Sign out</button></form>
+    <a href="@(User.IsInRole("Admin") ? "/admin" : "/workspace")">@(User.IsInRole("Admin") ? "Admin dashboard" : "Workspace")</a><form method="post" action="/account/logout" asp-antiforgery="true"><button class="quiet">Sign out</button></form>
 }
 else { <a class="button" href="/account/login">Sign in</a> }
 </div></nav></header>
