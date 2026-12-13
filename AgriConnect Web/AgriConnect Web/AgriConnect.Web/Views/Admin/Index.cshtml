@@ -1,0 +1,77 @@
+@model AdminPage
+@{ ViewData["Title"] = "Admin dashboard"; }
+<div class="heading"><div><p class="category">Platform administration</p><h1>Admin dashboard</h1><p>Manage accounts, agricultural regions and platform activity.</p></div><span class="status">@User.Identity?.Name</span></div>
+<nav class="panel nav-links" aria-label="Dashboard sections"><a href="#accounts">Accounts</a><a href="#regions">Regions</a><a href="#activity">Audit trail</a><a href="#overview">Service overview</a></nav>
+@foreach (var error in Model.Errors) { <p class="alert" role="alert">@error</p> }
+<section id="overview" class="stack">
+    <h2>Platform overview</h2>
+    @foreach (var group in new[] { ("Account totals", Model.Summary), ("Farmer service", Model.FarmerTotals), ("Officer service", Model.OfficerTotals), ("Supplier service", Model.SupplierTotals) })
+    {
+        <h3>@group.Item1</h3>
+        @if (group.Item2.ValueKind == JsonValueKind.Object)
+        {
+            <div class="stats">
+            @foreach (var metric in group.Item2.EnumerateObject())
+            {
+                if (metric.Value.ValueKind == JsonValueKind.Number)
+                { <div class="panel stat"><strong>@metric.Value</strong><span>@System.Text.RegularExpressions.Regex.Replace(metric.Name, "(?<!^)([A-Z])", " $1")</span></div> }
+            }
+            </div>
+        }
+        else { <p class="muted">Unavailable; see the service error above.</p> }
+    }
+</section>
+<section class="panel stack" id="accounts">
+    <h2>User management</h2>
+    <form method="get" action="/admin" class="form">
+        <label>Role<select name="role"><option value="">All roles</option>@foreach(var role in new[] {"Farmer", "Supplier", "Officer", "Admin"}) { <option value="@role" selected="@(Model.Role == role)">@role</option> }</select></label>
+        <label>Region<select name="region"><option value="">All regions</option>@foreach (var r in Model.Regions) { var name = r.Text("name"); <option value="@name" selected="@(Model.Region == name)">@name</option> }</select></label>
+        <label>Approval<select name="pendingOnly"><option value="false" selected="@(!Model.PendingOnly)">All accounts</option><option value="true" selected="@Model.PendingOnly">Pending only</option></select></label>
+        <button type="submit">Apply filters</button>
+    </form>
+    @if(Model.SelectedUser.ValueKind == JsonValueKind.Object)
+    {
+        var u = Model.SelectedUser;
+        <div class="panel stack"><h3>Account #@u.Text("id")</h3><p>@u.Text("fullName") · @u.Text("email") · @u.Text("role")</p><p>Region: @u.Text("region") · Phone: @u.Text("phoneNumber")</p><p>Created: @u.Text("createdAt")</p><a href="/admin#accounts">Close details</a></div>
+    }
+    @if(Model.Users.Length == 0) { <p class="muted">No matching accounts returned.</p> }
+    @foreach(var u in Model.Users)
+    {
+        var id = u.Text("id"); var approved = u.Flag("isApproved"); var active = u.Flag("isActive"); var role = u.Text("role");
+        <article class="row admin-account">
+            <div><strong>@u.Text("fullName")</strong><p>@u.Text("email") · @role · @u.Text("region")</p><a href="/admin?userId=@id#accounts">Account details</a></div>
+            <span class="status">@(approved ? "Approved" : "Pending / rejected")</span><span class="status">@(active ? "Active" : "Suspended")</span>
+            @if(role != "Admin")
+            {
+                <form action="/admin/users/@id/status" method="post" asp-antiforgery="true"><input type="hidden" name="isApproved" value="@(!approved ? "true" : "false")"><button type="submit" class="quiet">@(approved ? "Revoke approval" : "Approve")</button></form>
+                @if(!approved && active)
+                { <form action="/admin/users/@id/status" method="post" asp-antiforgery="true"><input type="hidden" name="isApproved" value="false"><input type="hidden" name="isActive" value="false"><button type="submit" class="quiet">Reject</button></form> }
+                <form action="/admin/users/@id/status" method="post" asp-antiforgery="true"><input type="hidden" name="isActive" value="@(!active ? "true" : "false")"><button type="submit" class="quiet">@(active ? "Suspend" : "Reactivate")</button></form>
+                @if(role == "Officer" && active && approved)
+                { <form action="/admin/users/@id/officer-profile" method="post" asp-antiforgery="true"><button type="submit" class="quiet">Create officer profile</button></form> }
+                <details><summary>Delete account</summary><form action="/admin/users/@id/delete" method="post" asp-antiforgery="true" class="stack"><p class="muted">Permanent deletion from the Admin database. Other service records are not deleted.</p><label><span><input class="check" type="checkbox" name="confirm" value="true" required> Confirm deletion</span></label><button class="danger" type="submit">Delete account</button></form></details>
+            }
+        </article>
+    }
+</section>
+<section class="panel stack" id="regions">
+    <h2>Agricultural regions</h2>
+    <p class="muted">Use stable district names; renaming a district does not migrate existing supplier or account records.</p>
+    <form action="/admin/regions" method="post" asp-antiforgery="true" class="form">
+        <label>District name<input name="name" required maxlength="50"></label><label>Province<input name="province" required maxlength="80"></label>
+        <label>Status<select name="isActive"><option value="true">Active</option><option value="false">Inactive</option></select></label><button type="submit">Add region</button>
+    </form>
+    @foreach(var r in Model.Regions)
+    {
+        <form action="/admin/regions/@r.Text("id")" method="post" asp-antiforgery="true" class="form region-edit">
+            <label>District name<input name="name" value="@r.Text("name")" required maxlength="50"></label><label>Province<input name="province" value="@r.Text("province")" required maxlength="80"></label>
+            <label>Status<select name="isActive"><option value="true" selected="@r.Flag("isActive")">Active</option><option value="false" selected="@(!r.Flag("isActive"))">Inactive</option></select></label><button type="submit" class="quiet">Save region #@r.Text("id")</button>
+        </form>
+    }
+</section>
+<section class="panel stack" id="activity">
+    <h2>Recent administrative activity</h2>
+    @if(Model.Logs.Length == 0) { <p class="muted">No audit entries returned.</p> }
+    @foreach(var log in Model.Logs)
+    { <article class="row"><div><strong>@log.Text("action") · @log.Text("targetEntity") #@log.Text("targetId")</strong><p>@log.Text("details")</p><small>@log.Text("performedByEmail") · @log.Text("timestamp") UTC</small></div></article> }
+</section>

@@ -1,3 +1,5 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration SiteConfig
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{ ViewData["Title"] = "Sign in"; }
 <section class="panel stack auth">
     <h1>Sign in</h1>
@@ -8,4 +10,9 @@
         <label>Password<input type="password" name="password" maxlength="256" autocomplete="current-password" required></label>
         <button type="submit">Sign in</button>
     </form>
+    <p class="muted">Farmers, officers and administrators sign in here. Suppliers use the <a href="@(SiteConfig["Integration:SupplierPortalUrl"])">supplier portal</a> with the same AgriConnect account.</p>
+    @if (HostEnvironment.EnvironmentName == "Development")
+    {
+        <details class="muted"><summary>Local demo accounts</summary><p>Run the included admin test with <code>--setup-demo</code> first. Use the password you choose in the setup.</p><p>Farmer: agri-demo-farmer@example.test</p><p>Officer: agri-demo-officer@example.test</p><p>Supplier: agri-demo-supplier@example.test</p><p>Admin: admin@agriconnect.lk (existing development account)</p></details>
+    }
 </section>

@@ -73,3 +73,19 @@ public sealed record Market(string Search, JsonElement[] Crops, JsonElement[] Pr
 public sealed record Workspace(string Role, JsonElement Summary, JsonElement[] Requests, JsonElement[] Records,
     JsonElement[] Advice, JsonElement[] Crops, bool NeedsProfile, IReadOnlyList<string> Errors);
 public sealed record Detail(string Role, JsonElement Record, JsonElement[] Officers, JsonElement[] Quotations, string? Error, JsonElement Context = default, JsonElement PendingOrder = default, JsonElement[]? Deliveries = null);
+
+public static class RegionIdentity
+{
+    public static Guid ForAccount(JsonElement account, JsonElement regions)
+    {
+        var district = regions.Rows().FirstOrDefault(r => r.Flag("isActive") &&
+            string.Equals(r.Text("name"), account.Text("region"), StringComparison.OrdinalIgnoreCase));
+        if (!int.TryParse(district.Text("id"), out var id) || id <= 0) return Guid.Empty;
+        return id == 3 ? Guid.Parse("11111111-1111-4111-8111-111111111111") :
+            Guid.Parse($"a91c0004-0000-4000-8000-{id:x12}");
+    }
+}
+
+public sealed record AdminPage(JsonElement Summary, JsonElement[] Users, JsonElement[] Regions,
+    JsonElement[] Logs, JsonElement SelectedUser, JsonElement FarmerTotals, JsonElement OfficerTotals,
+    JsonElement SupplierTotals, string Role, string Region, bool PendingOnly, IReadOnlyList<string> Errors);
