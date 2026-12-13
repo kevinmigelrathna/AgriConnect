@@ -67,6 +67,11 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+    if (app.Configuration.GetValue<bool>("Database:Initialize"))
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<SupplierDbContext>().Database.MigrateAsync();
+    }
 }
 
 app.UseHttpsRedirection();
