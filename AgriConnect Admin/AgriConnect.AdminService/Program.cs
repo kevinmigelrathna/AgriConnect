@@ -63,7 +63,8 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// 5. Seed the default Administrator account on runtime startup (skipped during EF design-time migrations)
+// 5. Seed the default Administrator account and Development-only demo users
+// (skipped during EF design-time migrations)
 if (!EF.IsDesignTime)
 {
     using var scope = app.Services.CreateScope();
@@ -91,6 +92,44 @@ if (!EF.IsDesignTime)
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         });
+        db.SaveChanges();
+    }
+
+    // Demo credentials are deliberately limited to Development environments.
+    // Re-seeding these reserved demo identities on startup makes fresh clones
+    // immediately testable while keeping the operation idempotent.
+    if (app.Environment.IsDevelopment())
+    {
+        var demoPassword = builder.Configuration["Bootstrap:DemoPassword"] ?? "AgriDemo@2026";
+        var demoAccounts = new[]
+        {
+            new { FullName = "AgriConnect Demo Farmer", Email = "agri-demo-farmer@example.test", Role = "Farmer" },
+            new { FullName = "AgriConnect Demo Officer", Email = "agri-demo-officer@example.test", Role = "Officer" },
+            new { FullName = "AgriConnect Demo Supplier", Email = "agri-demo-supplier@example.test", Role = "Supplier" }
+        };
+
+        foreach (var demo in demoAccounts)
+        {
+            var user = db.Users.SingleOrDefault(u => u.Email == demo.Email);
+            if (user is null)
+            {
+                user = new User { Email = demo.Email, CreatedAt = DateTime.UtcNow };
+                db.Users.Add(user);
+            }
+            else if (!string.Equals(user.Role, demo.Role, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"Reserved demo email {demo.Email} is already assigned to a different role.");
+            }
+
+            user.FullName = demo.FullName;
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(demoPassword);
+            user.Role = demo.Role;
+            user.Region = "Colombo";
+            user.PhoneNumber = null;
+            user.IsApproved = true;
+            user.IsActive = true;
+        }
+
         db.SaveChanges();
     }
 }
