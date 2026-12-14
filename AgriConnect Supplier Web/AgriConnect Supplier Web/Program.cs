@@ -1,9 +1,12 @@
+using AgriConnect.DevSupport;
 using AgriConnect.SupplierWeb.Services;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // 1. Add MVC Controllers with Views
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 
 // 2. Enable Session to securely store the authenticated Supplier's JWT token and profile details
 builder.Services.AddDistributedMemoryCache();
@@ -24,16 +27,7 @@ builder.Services.AddHttpClient<SupplierApiService>(client =>
     client.BaseAddress = new Uri(baseUrl);
 })
 .ConfigurePrimaryHttpMessageHandler(() =>
-{
-    var handler = new HttpClientHandler();
-    // Allow localhost self-signed HTTPS dev certificate during local development
-    if (builder.Environment.IsDevelopment())
-    {
-        handler.ServerCertificateCustomValidationCallback =
-            HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-    }
-    return handler;
-});
+    DevelopmentHttp.CreateHandler(builder.Environment, allowAutoRedirect: true, useCookies: false));
 
 // 5. Register typed HttpClient for communicating with AdminService (Central Auth & Regions API)
 builder.Services.AddHttpClient<AdminAuthService>(client =>
@@ -42,16 +36,7 @@ builder.Services.AddHttpClient<AdminAuthService>(client =>
     client.BaseAddress = new Uri(adminUrl);
 })
 .ConfigurePrimaryHttpMessageHandler(() =>
-{
-    var handler = new HttpClientHandler();
-    // Allow localhost self-signed HTTPS dev certificate during local development
-    if (builder.Environment.IsDevelopment())
-    {
-        handler.ServerCertificateCustomValidationCallback =
-            HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-    }
-    return handler;
-});
+    DevelopmentHttp.CreateHandler(builder.Environment, allowAutoRedirect: true, useCookies: false));
 
 var app = builder.Build();
 

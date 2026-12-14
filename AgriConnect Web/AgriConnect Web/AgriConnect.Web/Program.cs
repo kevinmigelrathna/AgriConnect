@@ -1,3 +1,4 @@
+using AgriConnect.DevSupport;
 using AgriConnect.Web;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,7 @@ foreach (var service in new[] { "Farmer", "Officer", "Supplier", "Admin" })
     {
         client.BaseAddress = uri;
         client.Timeout = TimeSpan.FromSeconds(service is "Farmer" or "Officer" ? 60 : 15);
-    }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    }).ConfigurePrimaryHttpMessageHandler(() => DevelopmentHttp.CreateHandler(builder.Environment))
         .RedactLoggedHeaders(["Authorization", "Cookie", "Set-Cookie"]);
 }
 builder.Services.AddScoped<ApiClient>();
