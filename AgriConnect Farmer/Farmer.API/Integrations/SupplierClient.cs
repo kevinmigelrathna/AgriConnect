@@ -78,7 +78,7 @@ public sealed class SupplierClient(HttpClient http, IConfiguration config)
         var id = int.Parse(quote.QuotationId.ToString("N")[20..], System.Globalization.NumberStyles.HexNumber);
         if (quote.Status == "Accepted") return; // Recover a previously successful PATCH.
         var result = await Send<SupplierQuote>(HttpMethod.Patch, $"api/quotations/{id}/status", bearer, ct,
-            new { status = "Accepted" });
+            new { status = "Accepted" }, config["ServiceAuthentication:FarmerToSupplierKey"]);
         if (result.Id != id || result.SupplyRequestId != row.SupplierRequestId || result.Status != "Accepted" ||
             result.TotalPrice != quote.TotalPrice || result.QuotedQuantity != quote.OfferedQuantity ||
             ExternalId(result.SupplierId, "a91c0003") != quote.SupplierId)
@@ -93,7 +93,8 @@ public sealed class SupplierClient(HttpClient http, IConfiguration config)
         return deliveries.Where(d => d.SupplierId == supplierId && d.QuotationId == id).ToList();
     }
 
-    private async Task<T> Send<T>(HttpMethod method, string path, string bearer, CancellationToken ct, object? body = null) where T : class
+    private async Task<T> Send<T>(HttpMethod method, string path, string bearer, CancellationToken ct, object? body = null,
+        string? serviceKey = null) where T : class
     {
         if (!Uri.TryCreate(config["ServiceUrls:SupplierApi"], UriKind.Absolute, out var url) ||
             url.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(url.UserInfo) || !url.AbsolutePath.EndsWith('/') ||
@@ -103,6 +104,7 @@ public sealed class SupplierClient(HttpClient http, IConfiguration config)
             throw new HttpRequestException("Supplier API URL or bearer token is missing.");
         using var request = new HttpRequestMessage(method, destination);
         request.Headers.Authorization = auth;
+        if (!string.IsNullOrWhiteSpace(serviceKey)) request.Headers.Add("X-AgriConnect-Service-Key", serviceKey);
         if (body is not null) request.Content = JsonContent.Create(body);
         using var response = await http.SendAsync(request, ct);
         response.EnsureSuccessStatusCode();
