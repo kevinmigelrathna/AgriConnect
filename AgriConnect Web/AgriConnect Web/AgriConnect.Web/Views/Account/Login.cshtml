@@ -2,6 +2,7 @@
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{ ViewData["Title"] = "Sign in"; }
 <section class="panel stack auth">
+    <div class="auth-icon" aria-hidden="true"><i class="bi bi-person-circle"></i></div>
     <h1>Sign in</h1>
     <p>Use your AgriConnect account to open your workspace.</p>
     @if(ViewData["Error"] is string error) { <p class="alert" role="alert">@error</p> }
@@ -13,6 +14,6 @@
     <p class="muted">Farmers, officers and administrators sign in here. Suppliers use the <a href="@(SiteConfig["Integration:SupplierPortalUrl"])">supplier portal</a> with the same AgriConnect account.</p>
     @if (HostEnvironment.EnvironmentName == "Development")
     {
-        <details class="muted"><summary>Local demo accounts</summary><p>Run the included admin test with <code>--setup-demo</code> first. Use the password you choose in the setup.</p><p>Farmer: agri-demo-farmer@example.test</p><p>Officer: agri-demo-officer@example.test</p><p>Supplier: agri-demo-supplier@example.test</p><p>Admin: admin@agriconnect.lk (existing development account)</p></details>
+        <details class="muted"><summary>Local demo accounts</summary><p>These are created when the Admin service starts in Development. Passwords are listed in DEMO-ACCOUNTS.md.</p><p>Farmer: agri-demo-farmer@example.test</p><p>Officer: agri-demo-officer@example.test</p><p>Supplier: agri-demo-supplier@example.test</p><p>Admin: admin@agriconnect.lk (existing development account)</p></details>
     }
 </section>

@@ -1,23 +1,30 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration SiteConfig
+@{
+    var path = Context.Request.Path.Value ?? "/";
+    string Active(string prefix) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>@ViewData["Title"] · AgriConnect</title><link rel="stylesheet" href="~/css/site.css" asp-append-version="true"></head>
+<title>@ViewData["Title"] · AgriConnect</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true"></head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <header class="top"><nav class="wrap nav" aria-label="Main navigation">
-<a class="brand" href="/">Agri<span>Connect</span></a>
-<div class="nav-links"><a href="/marketplace">Marketplace</a>
-<a href="@(SiteConfig["Integration:SupplierPortalUrl"])">Supplier portal</a>
+<a class="brand" href="/"><i class="bi bi-sprout" aria-hidden="true"></i>Agri<span>Connect</span></a>
+<div class="nav-links"><a href="/marketplace" aria-current="@Active("/marketplace")"><i class="bi bi-shop" aria-hidden="true"></i>Marketplace</a>
+<a href="@(SiteConfig["Integration:SupplierPortalUrl"])"><i class="bi bi-box-seam" aria-hidden="true"></i>Supplier portal</a>
 @if(User.Identity?.IsAuthenticated == true)
 {
-    <a href="@(User.IsInRole("Admin") ? "/admin" : "/workspace")">@(User.IsInRole("Admin") ? "Admin dashboard" : "Workspace")</a><form method="post" action="/account/logout" asp-antiforgery="true"><button class="quiet">Sign out</button></form>
+    var admin = User.IsInRole("Admin");
+    <a href="@(admin ? "/admin" : "/workspace")" aria-current="@Active(admin ? "/admin" : "/workspace")"><i class="bi @(admin ? "bi-shield-check" : "bi-speedometer2")" aria-hidden="true"></i>@(admin ? "Admin dashboard" : "Workspace")</a><form method="post" action="/account/logout" asp-antiforgery="true"><button class="quiet"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign out</button></form>
 }
-else { <a class="button" href="/account/login">Sign in</a> }
+else { <a class="button" href="/account/login"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Sign in</a> }
 </div></nav></header>
 <main id="content" class="wrap page">
-@if(TempData["Notice"] is string notice) { <p class="notice" role="status">@notice</p> }
-@if(TempData["Error"] is string error) { <p class="alert" role="alert">@error</p> }
+@if(TempData["Notice"] is string notice) { <p class="notice" role="status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>@notice</p> }
+@if(TempData["Error"] is string error) { <p class="alert" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>@error</p> }
 @RenderBody()
 </main>
-<footer class="wrap footer">AgriConnect</footer>
+<footer class="wrap footer">&copy; @DateTime.Now.Year AgriConnect</footer>
 </body></html>
