@@ -83,24 +83,6 @@ namespace AgriConnect.SupplierWeb.Models
         public DateTime CreatedAt { get; set; }
     }
 
-    // ViewModel for the Supplier Portal Login page
-    public class SupplierLoginViewModel
-    {
-        [Required]
-        [Range(1, int.MaxValue, ErrorMessage = "Enter a valid numeric Supplier ID.")]
-        public int SupplierId { get; set; } = 1;
-
-        [Required]
-        public string SupplierName { get; set; } = "Lanka Agro Supplies";
-
-        [Required]
-        [EmailAddress]
-        public string Email { get; set; } = "supplier1@agriconnect.lk";
-
-        [Required]
-        public string Region { get; set; } = "Anuradhapura";
-    }
-
     // ViewModel for the Supplier Dashboard summary
     public class DashboardViewModel
     {

@@ -1,13 +1,16 @@
 using System.Text;
+using AgriConnect.DevSupport;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using SupplierService.Data;
+using SupplierService.Security;
 
 // 1. Create the WebApplication builder
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddDevelopmentSecrets(builder.Environment);
 
 // 2. Register Controllers and built-in .NET 10 OpenAPI with JWT Bearer support for Scalar UI
 builder.Services.AddControllers();
@@ -41,7 +44,10 @@ builder.Services.AddDbContext<SupplierDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // 4. Configure JWT Bearer Authentication to validate tokens issued by AdminService
-var jwtKey = builder.Configuration["Jwt:Key"]!;
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("Jwt:Key is missing. Set the Jwt__Key environment variable.");
+builder.Services.AddHttpClient("Accounts")
+    .ConfigurePrimaryHttpMessageHandler(() => DevelopmentHttp.CreateHandler(builder.Environment));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -54,6 +60,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                if (!await AccountCheck.IsActiveAsync(context.HttpContext))
+                    context.Fail("Account is no longer active or approved.");
+            }
         };
     });
 

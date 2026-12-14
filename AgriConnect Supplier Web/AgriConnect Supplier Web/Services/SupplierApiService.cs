@@ -1,11 +1,7 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
-using System.Text;
 using System.Text.Json;
 using AgriConnect.SupplierWeb.Models;
-using Microsoft.IdentityModel.Tokens;
 
 namespace AgriConnect.SupplierWeb.Services
 {
@@ -14,17 +10,14 @@ namespace AgriConnect.SupplierWeb.Services
     {
         private readonly HttpClient _httpClient;
         private readonly IHttpContextAccessor _httpContextAccessor;
-        private readonly IConfiguration _configuration;
         private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
 
         public SupplierApiService(
             HttpClient httpClient,
-            IHttpContextAccessor httpContextAccessor,
-            IConfiguration configuration)
+            IHttpContextAccessor httpContextAccessor)
         {
             _httpClient = httpClient;
             _httpContextAccessor = httpContextAccessor;
-            _configuration = configuration;
         }
 
         // Attaches the logged-in Supplier's JWT Bearer token from Session to outgoing API requests
@@ -34,31 +27,6 @@ namespace AgriConnect.SupplierWeb.Services
             _httpClient.DefaultRequestHeaders.Authorization = !string.IsNullOrEmpty(token)
                 ? new AuthenticationHeaderValue("Bearer", token)
                 : null;
-        }
-
-        // Generates a valid Supplier JWT token locally for testing until AdminService (/api/auth/login) is deployed
-        public string GenerateDevSupplierJwtToken(SupplierLoginViewModel model)
-        {
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-            var claims = new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, model.SupplierId.ToString()),
-                new Claim(ClaimTypes.Name, model.SupplierName),
-                new Claim(ClaimTypes.Email, model.Email),
-                new Claim(ClaimTypes.Role, "Supplier"), // Enforces Supplier-only portal role
-                new Claim("region", model.Region)
-            };
-
-            var token = new JwtSecurityToken(
-                issuer: _configuration["Jwt:Issuer"],
-                audience: _configuration["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddHours(4),
-                signingCredentials: creds);
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
         }
 
         // ---------------- INVENTORY ENDPOINTS ----------------
@@ -73,7 +41,7 @@ namespace AgriConnect.SupplierWeb.Services
             var url = "api/inventory" + (query.Count > 0 ? "?" + string.Join("&", query) : "");
             var response = await _httpClient.GetAsync(url);
 
-            if (!response.IsSuccessStatusCode) return [];
+            response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<List<InventoryItemDto>>(_jsonOptions) ?? [];
         }
 
@@ -114,7 +82,7 @@ namespace AgriConnect.SupplierWeb.Services
             var url = supplierId.HasValue ? $"api/quotations?supplierId={supplierId.Value}" : "api/quotations";
             var response = await _httpClient.GetAsync(url);
 
-            if (!response.IsSuccessStatusCode) return [];
+            response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<List<QuotationDto>>(_jsonOptions) ?? [];
         }
 
@@ -133,7 +101,7 @@ namespace AgriConnect.SupplierWeb.Services
             var url = supplierId.HasValue ? $"api/deliveries?supplierId={supplierId.Value}" : "api/deliveries";
             var response = await _httpClient.GetAsync(url);
 
-            if (!response.IsSuccessStatusCode) return [];
+            response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<List<DeliveryDto>>(_jsonOptions) ?? [];
         }
 
@@ -163,7 +131,7 @@ namespace AgriConnect.SupplierWeb.Services
             var url = "api/notifications" + (query.Count > 0 ? "?" + string.Join("&", query) : "");
             var response = await _httpClient.GetAsync(url);
 
-            if (!response.IsSuccessStatusCode) return [];
+            response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<List<RegionalNotificationDto>>(_jsonOptions) ?? [];
         }
 

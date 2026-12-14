@@ -39,7 +39,8 @@ namespace AgriConnect.SupplierWeb.Controllers
 
                 return View(model);
             }
-            catch (HttpRequestException)
+            catch (Exception ex) when (ex is TaskCanceledException ||
+                ex is HttpRequestException { StatusCode: not System.Net.HttpStatusCode.Unauthorized })
             {
                 TempData["Error"] = "Could not connect to SupplierService API (https://localhost:7253). Make sure SupplierService is running.";
                 return View(new DashboardViewModel

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SupplierService.Data;
 using SupplierService.Models;
+using SupplierService.Security;
 
 namespace SupplierService.Controllers
 {
@@ -57,6 +58,8 @@ namespace SupplierService.Controllers
         [Authorize(Roles = "Supplier,Admin")]
         public async Task<ActionResult<InventoryItem>> AddItem(InventoryItem item)
         {
+            item.Id = 0;
+            if (!User.IsInRole("Admin")) item.SupplierId = User.Id();
             item.LastUpdated = DateTime.UtcNow;
 
             _context.InventoryItems.Add(item);
@@ -75,8 +78,10 @@ namespace SupplierService.Controllers
             if (existingItem == null)
                 return NotFound(new { message = $"Inventory item with ID {id} not found." });
 
-            // Update editable fields while preserving the primary key
-            existingItem.SupplierId = updatedItem.SupplierId;
+            if (!User.CanManage(existingItem.SupplierId)) return Forbid();
+
+            // Update editable fields while preserving the primary key and owner
+            if (User.IsInRole("Admin")) existingItem.SupplierId = updatedItem.SupplierId;
             existingItem.ItemName = updatedItem.ItemName;
             existingItem.Category = updatedItem.Category;
             existingItem.Region = updatedItem.Region;
@@ -97,6 +102,8 @@ namespace SupplierService.Controllers
             var item = await _context.InventoryItems.FindAsync(id);
             if (item == null)
                 return NotFound(new { message = $"Inventory item with ID {id} not found." });
+
+            if (!User.CanManage(item.SupplierId)) return Forbid();
 
             _context.InventoryItems.Remove(item);
             await _context.SaveChangesAsync();

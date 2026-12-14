@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SupplierService.Data;
 using SupplierService.Models;
+using SupplierService.Security;
 
 namespace SupplierService.Controllers
 {
@@ -26,6 +27,8 @@ namespace SupplierService.Controllers
         {
             var query = _context.Deliveries.AsQueryable();
 
+            if (User.IsInRole("Supplier")) supplierId = User.Id();
+
             if (supplierId.HasValue)
                 query = query.Where(d => d.SupplierId == supplierId.Value);
 
@@ -44,6 +47,8 @@ namespace SupplierService.Controllers
             if (delivery == null)
                 return NotFound(new { message = $"Delivery with ID {id} not found." });
 
+            if (User.IsInRole("Supplier") && !User.CanManage(delivery.SupplierId)) return Forbid();
+
             return Ok(delivery);
         }
 
@@ -60,6 +65,13 @@ namespace SupplierService.Controllers
             if (quotation.Status != "Accepted")
                 return BadRequest(new { message = "Delivery can only be created for an Accepted quotation." });
 
+            if (!User.CanManage(quotation.SupplierId)) return Forbid();
+
+            if (await _context.Deliveries.AnyAsync(d => d.QuotationId == quotation.Id))
+                return Conflict(new { message = "A delivery already exists for this quotation." });
+
+            delivery.Id = 0;
+            delivery.SupplierId = quotation.SupplierId;
             delivery.Status = "Pending";
             delivery.DispatchedDate = null;
             delivery.DeliveredDate = null;
@@ -82,6 +94,8 @@ namespace SupplierService.Controllers
             var delivery = await _context.Deliveries.FindAsync(id);
             if (delivery == null)
                 return NotFound(new { message = $"Delivery with ID {id} not found." });
+
+            if (!User.CanManage(delivery.SupplierId)) return Forbid();
 
             delivery.Status = request.Status;
 

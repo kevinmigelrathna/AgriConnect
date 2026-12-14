@@ -31,6 +31,7 @@ namespace SupplierService.Models
         [MaxLength(20)] // Measurement unit (e.g., "kg", "bags", "units")
         public string Unit { get; set; } = string.Empty;
 
+        [Range(0.01, double.MaxValue, ErrorMessage = "Unit price must be greater than zero.")]
         [Column(TypeName = "decimal(18,2)")] // Sets exact SQL precision for currency values
         public decimal UnitPrice { get; set; }
 
