@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
+using AgriConnect.DevSupport;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
@@ -15,8 +16,11 @@ public static class ApiSecurity
         var secret = config["Jwt:Key"];
         SymmetricSecurityKey? key = !string.IsNullOrWhiteSpace(secret) && System.Text.Encoding.UTF8.GetByteCount(secret) >= 32
             ? new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(secret)) : null;
-        if (key is null && !environment.IsDevelopment())
-            throw new InvalidOperationException("Configure the shared Admin JWT key (at least 32 UTF-8 bytes).");
+        if (key is null)
+            throw new InvalidOperationException("Jwt:Key is missing or shorter than 32 bytes. Set the Jwt__Key environment variable.");
+
+        services.AddHttpClient("Accounts")
+            .ConfigurePrimaryHttpMessageHandler(() => DevelopmentHttp.CreateHandler(environment));
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -32,21 +36,25 @@ public static class ApiSecurity
                 };
                 options.Events = new JwtBearerEvents
                 {
-                    OnTokenValidated = context =>
+                    OnTokenValidated = async context =>
                     {
                         var identity = context.Principal?.Identity as ClaimsIdentity;
                         var subject = identity?.FindFirst("sub") ?? identity?.FindFirst(ClaimTypes.NameIdentifier);
-                        if (key is null || identity is null || !UserIdentity.TryNormalize(subject?.Value, out var id) ||
+                        if (identity is null || !UserIdentity.TryNormalize(subject?.Value, out var id) ||
                             (identity.FindFirst("token_use") is { } use && use.Value != "user"))
                         {
                             context.Fail("Invalid user identity.");
-                            return Task.CompletedTask;
+                            return;
+                        }
+                        if (!await AccountCheck.IsActiveAsync(context.HttpContext))
+                        {
+                            context.Fail("Account is no longer active or approved.");
+                            return;
                         }
                         foreach (var claim in identity.FindAll("sub").ToArray()) identity.RemoveClaim(claim);
                         identity.AddClaim(new Claim("sub", id.ToString("D")));
                         foreach (var role in identity.FindAll(ClaimTypes.Role).ToArray())
                             if (!identity.HasClaim("role", role.Value)) identity.AddClaim(new Claim("role", role.Value));
-                        return Task.CompletedTask;
                     }
                 };
             }).AddScheme<AuthenticationSchemeOptions, PeerAuthenticationHandler>("Peer", _ => { });
