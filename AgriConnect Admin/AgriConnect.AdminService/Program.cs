@@ -3,12 +3,14 @@ using System.Security.Claims;
 using AgriConnect.AdminService.Data;
 using AgriConnect.AdminService.Models;
 using AgriConnect.AdminService.Services;
+using AgriConnect.DevSupport;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddDevelopmentSecrets(builder.Environment);
 
 // 1. Register EF Core DbContext with SQL Server (Database-per-Service pattern)
 builder.Services.AddDbContext<AdminDbContext>(options =>
@@ -19,7 +21,7 @@ builder.Services.AddScoped<JwtTokenService>();
 
 // 3. Configure JWT Bearer Authentication (matches SupplierService signing settings)
 var jwtKey = builder.Configuration["Jwt:Key"]
-    ?? throw new InvalidOperationException("JWT Key is missing in appsettings.json");
+    ?? throw new InvalidOperationException("Jwt:Key is missing. Set the Jwt__Key environment variable.");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
