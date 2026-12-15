@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/Services/">
+    <Project Path="AgriConnect Admin/AgriConnect.AdminService/AgriConnect.AdminService.csproj" />
+    <Project Path="AgriConnect Farmer/Farmer.API/Farmer.API.csproj" />
+    <Project Path="AgriConnect Officer/AgriConnect Officer/Officer.API/Officer.API.csproj" />
+    <Project Path="AgriConnect Supplier/SupplierService/SupplierService.csproj" />
+  </Folder>
+  <Folder Name="/Web/">
+    <Project Path="AgriConnect Web/AgriConnect Web/AgriConnect.Web/AgriConnect.Web.csproj" />
+    <Project Path="AgriConnect Supplier Web/AgriConnect Supplier Web/AgriConnect Supplier Web.csproj" />
+  </Folder>
+  <Folder Name="/Shared/">
+    <Project Path="Shared/AgriConnect.DevSupport/AgriConnect.DevSupport.csproj" />
+  </Folder>
+</Solution>

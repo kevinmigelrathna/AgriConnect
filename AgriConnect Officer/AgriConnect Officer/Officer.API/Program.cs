@@ -1,3 +1,4 @@
+using AgriConnect.DevSupport;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
@@ -7,6 +8,7 @@ using Officer.API.Integrations;
 using Officer.API.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddDevelopmentSecrets(builder.Environment);
 builder.Services.AddControllers();
 builder.Services.AddHealthChecks();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
@@ -28,7 +30,7 @@ builder.Services.AddDbContext<OfficerDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddApiSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddHttpClient<PeerClient>(client => client.Timeout = TimeSpan.FromSeconds(25))
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    .ConfigurePrimaryHttpMessageHandler(() => DevelopmentHttp.CreateHandler(builder.Environment))
     .RedactLoggedHeaders(["Authorization", "X-AgriConnect-Service-Key"]);
 
 var app = builder.Build();

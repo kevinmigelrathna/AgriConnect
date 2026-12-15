@@ -1,0 +1,37 @@
+[
+  {
+    "Name": "AgriConnect - all services",
+    "Projects": [
+      {
+        "Path": "AgriConnect Admin\\AgriConnect.AdminService\\AgriConnect.AdminService.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "AgriConnect Farmer\\Farmer.API\\Farmer.API.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "AgriConnect Officer\\AgriConnect Officer\\Officer.API\\Officer.API.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "AgriConnect Supplier\\SupplierService\\SupplierService.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "AgriConnect Web\\AgriConnect Web\\AgriConnect.Web\\AgriConnect.Web.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "AgriConnect Supplier Web\\AgriConnect Supplier Web\\AgriConnect Supplier Web.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  }
+]
